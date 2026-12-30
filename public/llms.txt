@@ -1,0 +1,17 @@
+# Nivas
+
+> Zero-brokerage verified homes and lifestyle-compatible flatmates in India, with private end-to-end encrypted chat and privacy-first controls.
+
+## Overview
+Nivas connects home seekers directly with property owners and compatible flatmates without brokerage commissions or spam. Major focus cities include Chandigarh, Bengaluru, and Pune.
+
+## Core Pages
+- [Home](https://niwas-web.vercel.app/): Overview of Nivas, verified listings, compatibility matching, and trust standards.
+- [Sanctuaries](https://niwas-web.vercel.app/sanctuaries): Browse published zero-brokerage rooms, studios, and shared flats.
+- [Compatibility](https://niwas-web.vercel.app/match): Match with homes and flatmates based on sleep routine, cleanliness, budget, and lifestyle preferences.
+- [List a Home](https://niwas-web.vercel.app/host): Direct-owner listing studio for publishing zero-brokerage rentals.
+
+## Trust & Legal
+- [Privacy Notice](https://niwas-web.vercel.app/privacy): Data collection, retention, and protection practices under India's DPDP Act 2023.
+- [Terms of Service](https://niwas-web.vercel.app/terms): Platform rules, listing expectations, and zero-brokerage conduct.
+- [Data Rights Portal](https://niwas-web.vercel.app/dpdp-rights): Access, correction, export, nominee, and erasure request controls.

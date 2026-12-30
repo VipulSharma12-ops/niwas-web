@@ -1,0 +1,246 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  SEEKER
+  OWNER
+  ADMIN
+}
+
+enum VerificationTier {
+  UNVERIFIED
+  EMAIL_VERIFIED
+  KYC_ATTESTED
+}
+
+enum DpdpRightType {
+  SUMMARY
+  CORRECTION
+  ERASURE
+  NOMINEE
+  WITHDRAW_CONSENT
+}
+
+enum DpdpRequestStatus {
+  RECEIVED
+  VERIFICATION_PENDING
+  IN_PROGRESS
+  COMPLETED
+  REJECTED
+}
+
+enum RoomType {
+  PRIVATE_ROOM
+  SHARED_ROOM
+  ENTIRE_FLAT
+  STUDIO
+}
+
+enum ListingStatus {
+  DRAFT
+  PENDING_VERIFICATION
+  PUBLISHED
+  PAUSED
+  ARCHIVED
+}
+
+enum AuthTokenType {
+  EMAIL_VERIFY
+  PASSWORD_RESET
+}
+
+model User {
+  id                 String            @id @default(cuid())
+  email              String            @unique
+  fullName           String
+  passwordHash       String?
+  googleId           String?           @unique
+  role               UserRole          @default(SEEKER)
+  verificationTier   VerificationTier  @default(UNVERIFIED)
+  kycAttestationHash String?
+  e2eePublicKey      String?
+  nomineeName        String?
+  nomineeContactHash String?
+  erasedAt           DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  sessions             Session[]
+  consents             DpdpConsentLedger[]
+  dpdpRequests         DpdpRightsRequest[]
+  compatibilityProfile CompatibilityProfile?
+  listings             Listing[]
+  threadsAsUserA       EncryptedThread[]     @relation("ThreadParticipantA")
+  threadsAsUserB       EncryptedThread[]     @relation("ThreadParticipantB")
+  sentMessages         EncryptedMessage[]
+  auditLogs            AuditLog[]
+  authTokens           AuthToken[]
+
+  @@index([role, verificationTier])
+  @@index([erasedAt])
+}
+
+model Session {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  ipHash     String
+  userAgent  String
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model DpdpConsentLedger {
+  id        String   @id @default(cuid())
+  userId    String
+  purpose   String
+  version   String
+  granted   Boolean
+  ipHash    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose, createdAt])
+}
+
+model DpdpRightsRequest {
+  id            String            @id @default(cuid())
+  referenceCode String            @unique
+  userId        String?
+  email         String
+  rightType     DpdpRightType
+  details       String
+  status        DpdpRequestStatus @default(RECEIVED)
+  ipHash        String
+  createdAt     DateTime          @default(now())
+  resolvedAt    DateTime?
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([email, status])
+  @@index([createdAt])
+}
+
+model CompatibilityProfile {
+  id              String   @id @default(cuid())
+  userId          String   @unique
+  sleepRhythm     String
+  cleanliness     Int
+  smokingPolicy   String
+  dietaryPref     String
+  guestPolicy     String
+  workMode        String
+  petFriendly     Boolean  @default(false)
+  budgetMinInr    Int
+  budgetMaxInr    Int
+  preferredCities String[]
+  updatedAt       DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Listing {
+  id              String        @id @default(cuid())
+  ownerId         String
+  slug            String        @unique
+  title           String
+  description     String
+  city            String
+  neighbourhood   String
+  roomType        RoomType
+  rentInr         Int
+  depositInr      Int
+  brokerageInr    Int           @default(0)
+  availableFrom   DateTime
+  lifestyleTags   String[]
+  photoUrls       String[]      @default([])
+  deedProofHash   String?
+  status          ListingStatus @default(PENDING_VERIFICATION)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  owner   User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  threads EncryptedThread[]
+
+  @@index([city, status, rentInr])
+  @@index([ownerId, status])
+}
+
+model EncryptedThread {
+  id             String   @id @default(cuid())
+  listingId      String?
+  participantAId String
+  participantBId String
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  listing      Listing?           @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  participantA User               @relation("ThreadParticipantA", fields: [participantAId], references: [id], onDelete: Cascade)
+  participantB User               @relation("ThreadParticipantB", fields: [participantBId], references: [id], onDelete: Cascade)
+  messages     EncryptedMessage[]
+
+  @@unique([listingId, participantAId, participantBId])
+  @@index([participantAId])
+  @@index([participantBId])
+}
+
+model EncryptedMessage {
+  id                   String   @id @default(cuid())
+  threadId             String
+  senderId             String
+  ciphertext           String
+  iv                   String
+  authTag              String
+  senderKeyFingerprint String
+  createdAt            DateTime @default(now())
+
+  thread EncryptedThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  sender User            @relation(fields: [senderId], references: [id], onDelete: Cascade)
+
+  @@index([threadId, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  action       String
+  resourceType String
+  resourceId   String?
+  ipHash       String
+  metadata     Json?
+  createdAt    DateTime @default(now())
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+}
+
+model AuthToken {
+  id         String        @id @default(cuid())
+  userId     String
+  type       AuthTokenType
+  tokenHash  String        @unique
+  expiresAt  DateTime
+  consumedAt DateTime?
+  createdAt  DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, consumedAt])
+  @@index([expiresAt])
+}
